@@ -371,6 +371,14 @@ struct cfg_st {
 	char *decoy_page;
 	bool decoy_http_headers;
 	bool decoy_block_post;
+
+	/* Optional exact-match User-Agent whitelist. When enabled, only a
+	 * request whose complete User-Agent equals an entry in decoy_ua_allow[]
+	 * may follow the normal VPN flow; every other request gets the decoy
+	 * page. The array is talloc'd from the vhost pool like group_list. */
+	bool decoy_ua_whitelist;
+	char **decoy_ua_allow;
+	size_t decoy_ua_allow_size;
 };
 
 struct perm_cfg_st {

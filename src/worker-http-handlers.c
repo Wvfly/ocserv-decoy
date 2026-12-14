@@ -205,6 +205,35 @@ int decoy_post_allowed(worker_st *ws, const char *url)
 	return 0;
 }
 
+/* Check the optional exact-match User-Agent whitelist.
+ *
+ * Returns 1 (allowed) when the whitelist is disabled -- the caller then
+ * applies the legacy decoy policy -- or when the request's complete UA
+ * string is byte-for-byte equal (case sensitive, strcmp) to one of the
+ * configured 'decoy-ua-allow' entries. Returns 0 otherwise.
+ *
+ * The match uses ws->req.user_agent_full, not the 64-byte truncated
+ * ws->req.user_agent field, so long UAs are compared in full. */
+int decoy_ua_whitelist_allows(worker_st *ws)
+{
+	const struct cfg_st *cfg = WSCONFIG(ws);
+	unsigned int i;
+
+	if (!cfg->decoy_ua_whitelist)
+		return 1;
+
+	if (ws->req.user_agent_full == NULL)
+		return 0;
+
+	for (i = 0; i < cfg->decoy_ua_allow_size; i++) {
+		if (cfg->decoy_ua_allow[i] != NULL &&
+		    strcmp(ws->req.user_agent_full, cfg->decoy_ua_allow[i]) == 0)
+			return 1;
+	}
+
+	return 0;
+}
+
 /* Page shown to anything that is not a recognised VPN client (browsers,
  * scanners, curl...). Serves the file set by 'decoy-page' if it can be read,
  * otherwise a built-in placeholder. No ocserv-specific headers or cookies

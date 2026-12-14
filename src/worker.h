@@ -139,6 +139,10 @@ struct http_req_st {
 	char devplatform[MAX_AGENT_NAME]; /* Device-Platform */
 	char hostname[MAX_HOSTNAME_SIZE];
 	char user_agent[MAX_AGENT_NAME];
+	/* Full, untruncated User-Agent (talloc'd from ws). The field above is
+	 * kept at MAX_AGENT_NAME for the existing agent-type classification;
+	 * this one is used for exact whitelist matching. */
+	char *user_agent_full;
 	unsigned user_agent_type;
 
 	unsigned int next_header;
@@ -359,6 +363,7 @@ int get_decoy_handler(worker_st *server, unsigned http_ver);
 void log_decoy_request(worker_st *ws, const char *method, const char *action);
 int response_500(worker_st *ws, unsigned http_ver);
 int decoy_post_allowed(worker_st *ws, const char *url);
+int decoy_ua_whitelist_allows(worker_st *ws);
 #ifdef ANYCONNECT_CLIENT_COMPAT
 int get_config_handler(worker_st *ws, unsigned http_ver);
 #endif

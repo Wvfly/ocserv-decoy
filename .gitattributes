@@ -1,0 +1,26 @@
+# 强制所有文本文件在仓库和工作区都使用 LF 行尾。
+# 这可避免 configure 等脚本在 Windows 上被检出为 CRLF，
+# 导致拷贝到 Linux 后出现 "/bin/sh^M: 坏的解释器" 错误。
+* text=auto eol=lf
+
+# 明确声明常见脚本/源码为 LF（即便 text=auto 判断失误也强制 LF）
+*.sh        text eol=lf
+configure   text eol=lf
+*.ac        text eol=lf
+*.am        text eol=lf
+*.in        text eol=lf
+*.m4        text eol=lf
+*.c         text eol=lf
+*.h         text eol=lf
+Makefile*   text eol=lf
+
+# 二进制文件不做行尾转换（防止被破坏）
+*.png  binary
+*.jpg  binary
+*.gif  binary
+*.gz   binary
+*.tar  binary
+*.o    binary
+*.a    binary
+*.so   binary
+*.exe  binary

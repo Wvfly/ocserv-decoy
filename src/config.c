@@ -1185,6 +1185,13 @@ static int cfg_ini_handler(void *_ctx, const char *section, const char *name, co
 		READ_TF(config->decoy_http_headers);
 	} else if (strcmp(name, "decoy-block-post") == 0) {
 		READ_TF(config->decoy_block_post);
+	} else if (strcmp(name, "decoy-ua-whitelist") == 0) {
+		READ_TF(config->decoy_ua_whitelist);
+	} else if (strcmp(name, "decoy-ua-allow") == 0) {
+		/* The option may be repeated; each line is one complete UA.
+		 * Use the sanitized value so surrounding quotes and
+		 * whitespace are stripped, leaving the exact UA string. */
+		READ_MULTI_LINE(config->decoy_ua_allow, config->decoy_ua_allow_size);
 	} else {
 		if (reload == 0)
 			fprintf(stderr, WARNSTR"skipping unknown option '%s'\n", name);

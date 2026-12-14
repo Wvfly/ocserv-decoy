@@ -797,6 +797,8 @@ void vpn_server(struct worker_st *ws)
 	url_handler_fn fn;
 	int requests_left = MAX_HTTP_REQUESTS;
 	enum llhttp_errno lerr;
+	int ua_wl; /* decoy UA whitelist is enabled */
+	int ua_ok; /* request passed the UA whitelist gate */
 
 	ocsigaltstack(ws);
 
@@ -950,7 +952,21 @@ void vpn_server(struct worker_st *ws)
 		}
 	} while (ws->req.headers_complete == 0);
 
-	if ((parser.method == HTTP_GET || parser.method == HTTP_POST) &&
+	/* An exact-match UA whitelist, when enabled, is the sole gate: a
+	 * request whose full User-Agent is not on the list gets the decoy
+	 * page regardless of URL, HTTP method or camouflage secret, and only
+	 * a listed UA may follow the normal VPN flow. When it is disabled the
+	 * legacy policy below is applied unchanged. */
+	ua_wl = WSCONFIG(ws)->decoy_ua_whitelist;
+	ua_ok = ua_wl ? decoy_ua_whitelist_allows(ws) : 1;
+	if (ua_wl && !ua_ok) {
+		log_decoy_request(ws, llhttp_method_name(parser.method), "page");
+		get_decoy_handler(ws, parser.http_minor);
+		goto finish;
+	}
+
+	if (!ua_wl &&
+	    (parser.method == HTTP_GET || parser.method == HTTP_POST) &&
 		(WSCONFIG(ws)->camouflage && ws->camouflage_check_passed == 0))
 	{
 		check_camouflage_url(ws);
@@ -973,7 +989,8 @@ void vpn_server(struct worker_st *ws)
 		 * the VPN endpoints are not exposed to casual probing.
 		 * A visitor that already proved to know the camouflage secret
 		 * (or is authenticated) is not a prober: serve it normally. */
-		if (ws->req.user_agent_type == AGENT_UNKNOWN &&
+		if (!ua_wl &&
+		    ws->req.user_agent_type == AGENT_UNKNOWN &&
 		    !(WSCONFIG(ws)->camouflage && ws->camouflage_check_passed)) {
 			const char *u = ws->req.url;
 
@@ -1018,7 +1035,8 @@ void vpn_server(struct worker_st *ws)
 			}
 		}
 
-		if (ws->req.user_agent_type == AGENT_UNKNOWN &&
+		if (!ua_wl &&
+		    ws->req.user_agent_type == AGENT_UNKNOWN &&
 		    !(WSCONFIG(ws)->camouflage && ws->camouflage_check_passed)) {
 			/* not a known VPN client */
 			if (WSCONFIG(ws)->decoy_block_post) {
@@ -1030,7 +1048,7 @@ void vpn_server(struct worker_st *ws)
 		}
 
 		/* only the URLs a client really POSTs to */
-		if (WSCONFIG(ws)->decoy_block_post &&
+		if (!ua_wl && WSCONFIG(ws)->decoy_block_post &&
 		    !decoy_post_allowed(ws, ws->req.url)) {
 			log_decoy_request(ws, "POST", "500");
 			response_500(ws, parser.http_minor);

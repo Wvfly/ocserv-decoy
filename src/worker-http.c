@@ -417,6 +417,16 @@ void header_value_check(struct worker_st *ws, struct http_req_st *req)
 			req->user_agent[value_length] = 0;
 		}
 
+		/* Preserve the complete UA for exact whitelist matching. The
+		 * 64-byte field above is intentionally truncated and stays the
+		 * sole input of the agent-type classification below. 'value' is
+		 * talloc'd from ws and NUL-terminated, so transfer ownership to
+		 * the request (header_value_check's cleanup must not free it). */
+		if (req->user_agent_full != NULL)
+			talloc_free(req->user_agent_full);
+		req->user_agent_full = value;
+		value = NULL;
+
 		oclog(ws, LOG_DEBUG,
 		      "User-agent: '%s'", req->user_agent);
 
@@ -890,6 +900,12 @@ void http_req_init(worker_st * ws)
 
 void http_req_reset(worker_st * ws)
 {
+	/* Release the full UA of the previous request on this connection. */
+	if (ws->req.user_agent_full != NULL) {
+		talloc_free(ws->req.user_agent_full);
+		ws->req.user_agent_full = NULL;
+	}
+
 	ws->req.headers_complete = 0;
 	ws->req.message_complete = 0;
 	ws->req.body_length = 0;
